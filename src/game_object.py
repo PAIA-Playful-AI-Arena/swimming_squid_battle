@@ -191,7 +191,7 @@ class Squid(pygame.sprite.Sprite):
 
     def eat_food_and_change_level_and_play_sound(self, food: Food, sounds: list):
         self._score += food.score
-        self._score = max(0,self._score)
+        self._score = max(0, self._score)
         new_lv = get_current_level(self._score)
 
         if new_lv > self._lv:
@@ -208,6 +208,7 @@ class Squid(pygame.sprite.Sprite):
         if self._state == SquidState.INVINCIBLE:
             return
         self._score += collision_score
+        self._score = max(0, self._score)
         self._last_collision = frame
         sounds.append(COLLISION_OBJ)
         self._collision_dir = random.choice([Motion.UP, Motion.DOWN, Motion.RIGHT, Motion.LEFT])
