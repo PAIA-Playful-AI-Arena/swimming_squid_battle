@@ -16,7 +16,7 @@ from .game_object import Squid, LevelParams, ScoreText, WindowConfig, Foreground
 from .game_state import EndingState, TransitionState, OpeningState, RunningState
 
 FOOD_LIST = [Food1, Food2, Food3, Garbage1, Garbage2, Garbage3]
-EXTRA_FRAME = 300
+EXTRA_FRAME = 120
 EXTRA_POINT = 50
 
 
@@ -450,7 +450,7 @@ class SwimmingSquidBattle(PaiaGame):
 
                 self._frame_limit += EXTRA_FRAME
                 self._score_to_pass += EXTRA_POINT
-                self._foods_max_num[random.randint(3, len(self._foods_max_num)-1)] += 2
+                self._foods_max_num[random.randint(0, len(self._foods_max_num)-1)] += 2
                 ForegroundText(
                     text=f"+{EXTRA_FRAME}",
                     color=SCORE_COLOR_PLUS,
@@ -473,7 +473,7 @@ class SwimmingSquidBattle(PaiaGame):
                     groups=self._fore_help_texts
                 )
 
-                logger.info("同分進入延長賽，調升過關門檻，增加垃圾數量")
+                logger.info("同分進入延長賽，調升過關門檻，隨機增加食物或垃圾數量")
                 return False
             return True
         else:
@@ -484,7 +484,7 @@ class SwimmingSquidBattle(PaiaGame):
         if self.frame_count >= self._frame_limit:
             if self.squid1.score == self.squid2.score and self._overtime_count < 1:  # 延長賽
                 self._frame_limit += EXTRA_FRAME
-                self._foods_max_num[random.randint(3, len(self._foods_max_num)-1)] += 2
+                self._foods_max_num[random.randint(0, len(self._foods_max_num)-1)] += 2
                 ForegroundText(
                     text=f"+{EXTRA_FRAME}",
                     color=SCORE_COLOR_PLUS,
@@ -492,7 +492,7 @@ class SwimmingSquidBattle(PaiaGame):
                     y=70,
                     groups=self._fore_help_texts
                 )
-                logger.info("時間到，平手進入延長賽，垃圾數量增加")
+                logger.info("時間到，平手進入延長賽，隨機增加食物或垃圾數量")
                 return False
             else:
                 logger.info("時間到")
