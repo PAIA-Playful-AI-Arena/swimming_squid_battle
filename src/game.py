@@ -18,6 +18,7 @@ from .game_state import EndingState, TransitionState, OpeningState, RunningState
 FOOD_LIST = [Food1, Food2, Food3, Garbage1, Garbage2, Garbage3]
 EXTRA_FRAME = 120
 EXTRA_POINT = 50
+MAX_OVERTIME = 10
 
 
 class SwimmingSquidBattle(PaiaGame):
@@ -482,8 +483,9 @@ class SwimmingSquidBattle(PaiaGame):
     @property
     def time_out(self):
         if self.frame_count >= self._frame_limit:
-            if self.squid1.score == self.squid2.score and self._overtime_count < 1:  # 延長賽
+            if self.squid1.score == self.squid2.score and self._overtime_count < MAX_OVERTIME:
                 self._frame_limit += EXTRA_FRAME
+                self._overtime_count += 1
                 self._foods_max_num[random.randint(0, len(self._foods_max_num)-1)] += 2
                 ForegroundText(
                     text=f"+{EXTRA_FRAME}",
@@ -492,11 +494,21 @@ class SwimmingSquidBattle(PaiaGame):
                     y=70,
                     groups=self._fore_help_texts
                 )
-                logger.info("時間到，平手進入延長賽，隨機增加食物或垃圾數量")
+                logger.info(
+                    f"時間到，平手進入延長賽（第 {self._overtime_count}/{MAX_OVERTIME} 次），"
+                    "隨機增加食物或垃圾數量"
+                )
                 return False
-            else:
-                logger.info("時間到")
-                return True
+
+            if self.squid1.score == self.squid2.score:
+                # 延長賽次數用盡仍平手，隨機決定勝者
+                winner = random.choice([self.squid1, self.squid2])
+                winner._score += 100000
+                winner_label = "1P" if winner is self.squid1 else "2P"
+                logger.info(f"延長賽達上限仍平手，隨機判定 {winner_label} 獲勝")
+
+            logger.info("時間到")
+            return True
         else:
             return False
 
