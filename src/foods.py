@@ -141,7 +141,7 @@ class Garbage(Food):
 
     def update(self, playground: Rect):
         self._x_degree += 0.12
-        self.rect_float_x += 0.5*sin(self._x_degree)+self._basic_vel_x
+        self.rect_float_x += 0.3*sin(self._x_degree)+self._basic_vel_x
         self.rect_float_y += self._vel
         self.rect.centerx = self.rect_float_x
         self.rect.centery = self.rect_float_y
