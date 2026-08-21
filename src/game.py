@@ -19,6 +19,8 @@ FOOD_LIST = [Food1, Food2, Food3, Garbage1, Garbage2, Garbage3]
 EXTRA_FRAME = 120
 EXTRA_POINT = 50
 MAX_OVERTIME = 10
+SUDDEN_DEATH_LABEL = "One More Score Wins"
+SUDDEN_DEATH_COLOR = "#FFD700"
 
 
 class SwimmingSquidBattle(PaiaGame):
@@ -56,6 +58,7 @@ class SwimmingSquidBattle(PaiaGame):
         self._sounds = []
         # self.sound_controller = SoundController(sound)
         self._overtime_count = 0
+        self._sudden_death = False
         self._game_times = game_times
         self._winner = []
         self._foods_num = []
@@ -148,7 +151,7 @@ class SwimmingSquidBattle(PaiaGame):
             self._frame_count_down = self._frame_limit
             self._new_food_frame = 0
             self._overtime_count = 0
-            
+            self._sudden_death = False
 
             self._status = GameStatus.GAME_ALIVE
             game_params.left = self.playground.left
@@ -501,22 +504,37 @@ class SwimmingSquidBattle(PaiaGame):
                 return False
 
             if self.squid1.score == self.squid2.score:
-                # 延長賽次數用盡仍平手，隨機決定勝者
-                winner = random.choice([self.squid1, self.squid2])
-                winner._score += 100000
-                winner_label = "1P" if winner is self.squid1 else "2P"
-                logger.info(f"延長賽達上限仍平手，隨機判定 {winner_label} 獲勝")
+                # 延長賽次數用盡仍平手，分數一有領先或落後即分出勝負
+                if not self._sudden_death:
+                    self._sudden_death = True
+                    logger.info("延長賽達上限仍平手，進入 One More Score Wins")
+                # 最低分為 0 時無法再扣，抬到 1 才吃得下垃圾分出勝負
+                if self.squid1.score == 0:
+                    self.squid1._score = 1
+                    self.squid2._score = 1
+                self._frame_limit += EXTRA_FRAME
+                self._foods_max_num[random.randint(0, len(self._foods_max_num)-1)] += 2
+                logger.info("One More Score Wins：隨機增加食物或垃圾數量")
+                return False
 
             logger.info("時間到")
             return True
         else:
             return False
 
+    def _is_sudden_death_over(self) -> bool:
+        if not self._sudden_death:
+            return False
+        if self.squid1.score == self.squid2.score:
+            return False
+        logger.info("延長賽達上限後分數分出勝負")
+        return True
+
     @property
     def is_running(self):
 
         # return self.frame_count < self._frame_limit
-        return (not self.time_out) and (not self.is_passed)
+        return (not self._is_sudden_death_over()) and (not self.time_out) and (not self.is_passed)
 
     @check_scene_init_data
     def get_scene_init_data(self):
@@ -703,6 +721,17 @@ class SwimmingSquidBattle(PaiaGame):
             create_text_view_data(f"{self._frame_count_down:04d}", (WIDTH)/2-72, 40, "#EEEEEE", "54px Krungthep BOLD"),
             
         ]
+        if self._sudden_death:
+            # 32px Krungthep「One More Score Wins」寬約 356，置中於倒數下方
+            foregrounds.append(
+                create_text_view_data(
+                    SUDDEN_DEATH_LABEL,
+                    WIDTH // 2 - 178,
+                    108,
+                    SUDDEN_DEATH_COLOR,
+                    "32px Krungthep BOLD",
+                )
+            )
         foregrounds.extend(self._p1_info)
         foregrounds.extend(self._p2_info)
         foregrounds.extend([obj.game_object_data for obj in self._fore_help_texts])
