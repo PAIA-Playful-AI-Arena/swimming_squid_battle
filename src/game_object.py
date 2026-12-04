@@ -58,10 +58,6 @@ class LevelParams(pydantic.BaseModel):
 # level_thresholds = [10, 15, 20, 25, 30]
 
 
-class SquidState(Enum):
-    NORMAL = 0
-    PARALYSIS = 1
-    INVINCIBLE = 2
 class Motion(str,Enum):
     UP = "UP"
     DOWN = "DOWN"
@@ -88,7 +84,11 @@ class Squid(pygame.sprite.Sprite):
         self._ai_num = ai_id
         self._img_id = f"squid{self._ai_num}_1"
         # self._temp_img_id = f"squid{self._ai_num}_"
-        self._state = SquidState.NORMAL
+        self._paralysis_left = 0
+        self._invincible_left = 0
+        self._hurt_left = 0
+        self._paralyzed_this_frame = False
+        self._invincible_this_frame = False
         self.origin_image = pygame.Surface([SQUID_W, SQUID_H])
         self.image = self.origin_image
         self.rect = self.image.get_rect()
@@ -98,7 +98,6 @@ class Squid(pygame.sprite.Sprite):
         self._lv = 1
         self.rank = 1
         self.angle = 0
-        self._last_collision = 0
         self._collision_dir = None
         self._motion = None
         self._animation_num = 1
@@ -114,41 +113,24 @@ class Squid(pygame.sprite.Sprite):
     def update(self, frame, motion:Motion):
         # for motion in motions:
         self._motion = Motion(motion)
+        self._paralyzed_this_frame = self._paralysis_left > 0
+        self._invincible_this_frame = self._invincible_left > 0
+        hurt = self._hurt_left > 0
 
-        if self._state == SquidState.PARALYSIS:
-            self._update_paralysis(frame)
-        elif self._state == SquidState.INVINCIBLE:
-            self._update_invincible(frame,self._motion)
+        if self._paralyzed_this_frame and self._collision_dir is not None:
+            self._img_id = f"squid{self._ai_num}_hurt_{frame//4%2+1}"
+            self.motion_method[self._collision_dir]()
+        elif hurt:
+            self.motion_method[motion]()
+            self._img_id = f"squid{self._ai_num}_hurt_{frame//4%2+1}"
         else:
-            # normal action
             self._img_id = f"squid{self._ai_num}_{self._animation_num}"
             if frame % 4 == 0:
                 self._animation_num += self._animation_direction
                 if self._animation_num == 5 or self._animation_num == 1:
                     self._animation_direction = -self._animation_direction
             self.motion_method[motion]()
-            
-
-    def _update_paralysis(self, frame):
-        if frame - self._last_collision < PARALYSIS_TIME:
-            self._img_id = f"squid{self._ai_num}_hurt_{frame//4%2+1}"
-            # 反彈
-            # self.move(self._collision_dir)
-            self.motion_method[self._collision_dir]()
-        else:
-            self._state = SquidState.INVINCIBLE
-            self._last_collision = frame
-            
-    def _update_invincible(self, frame,motion):
-        
-        self.motion_method[motion]()
-        if frame - self._last_collision < INVINCIBLE_TIME:
-            self._img_id = f"squid{self._ai_num}_hurt_{frame//4%2+1}"
-        else:
-            self._state = SquidState.NORMAL
-            self._last_collision = frame
-
-        pass
+        self._count_down_status()
     def move_up(self):
         """Move the squid up."""
         self.rect.centery -= self._vel
@@ -204,17 +186,19 @@ class Squid(pygame.sprite.Sprite):
             self._vel = LEVEL_PROPERTIES[new_lv]['vel']
             self._lv = new_lv
 
-    def collision_between_squids(self, collision_score, frame, sounds: list):
-        if self._state == SquidState.INVINCIBLE:
-            return
+    def collision_between_squids(self, collision_score, sounds: list) -> bool:
+        """套用互撞結果。無敵時不受傷，回傳是否有套用。"""
+        if self._invincible_this_frame:
+            return False
         self._score += collision_score
         self._score = max(0, self._score)
-        self._last_collision = frame
         sounds.append(COLLISION_OBJ)
-        self._collision_dir = random.choice([Motion.UP, Motion.DOWN, Motion.RIGHT, Motion.LEFT])
+        self._invincible_left = INVINCIBLE_TIME
 
         if collision_score < 0:
-            self._state = SquidState.PARALYSIS
+            self._collision_dir = random.choice([Motion.UP, Motion.DOWN, Motion.RIGHT, Motion.LEFT])
+            self._paralysis_left = PARALYSIS_TIME
+            self._hurt_left = INVINCIBLE_TIME
 
         new_lv = get_current_level(self._score)
 
@@ -228,6 +212,7 @@ class Squid(pygame.sprite.Sprite):
             self.rect.height = SQUID_H * LEVEL_PROPERTIES[new_lv]['size_ratio']
             self._vel = LEVEL_PROPERTIES[new_lv]['vel']
             self._lv = new_lv
+        return True
 
     @property
     def score(self):
@@ -242,7 +227,23 @@ class Squid(pygame.sprite.Sprite):
         return self._lv
     @property
     def is_paralysis(self)->bool:
-        return self._state==SquidState.PARALYSIS
+        return self._paralyzed_this_frame
+
+    def _count_down_status(self) -> None:
+        """這一幀的動作判斷完才減 1。剛被撞到而設上的倒數留到下一次 update。"""
+        if self._paralysis_left > 0:
+            self._paralysis_left -= 1
+        if self._invincible_left > 0:
+            self._invincible_left -= 1
+        if self._hurt_left > 0:
+            self._hurt_left -= 1
+
+    def ai_status(self) -> dict[str, int]:
+        """各狀態剩餘幀數。0 表示沒有這個狀態。"""
+        return {
+            "paralysis": self._paralysis_left,
+            "invincible": self._invincible_left,
+        }
 
 
 def get_current_level(score: int) -> int:

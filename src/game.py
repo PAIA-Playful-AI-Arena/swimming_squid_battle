@@ -72,7 +72,6 @@ class SwimmingSquidBattle(PaiaGame):
         self._record2 = {
             "player_num": get_ai_name(1),
         }
-        self._last_collision = -30
         self._init_game()
         self._state_map = {
             RunningState.OPENING: OpeningState(self),
@@ -147,7 +146,6 @@ class SwimmingSquidBattle(PaiaGame):
                 self._create_foods(FOOD_LIST[i], self._foods_num[i])
 
             self.frame_count = 0
-            self._last_collision = -30
             self._frame_count_down = self._frame_limit
             self._new_food_frame = 0
             self._overtime_count = 0
@@ -286,65 +284,33 @@ class SwimmingSquidBattle(PaiaGame):
 
     def _check_squids_collision(self):
         hit = pygame.sprite.collide_rect(self.squid1, self.squid2)
-        if hit and (self.frame_count - self._last_collision) > (INVINCIBLE_TIME+PARALYSIS_TIME):
-            self._last_collision = self.frame_count
+        if not hit:
+            return
 
-            # add effect
-            center = (
-                (self.squid1.rect.centerx + self.squid2.rect.centerx) / 2,
-                (self.squid1.rect.centery + self.squid2.rect.centery) / 2
+        if self.squid1.lv > self.squid2.lv:
+            outcomes = (
+                (self.squid1, COLLISION_SCORE["WIN"], SCORE_COLOR_PLUS, f"+{COLLISION_SCORE['WIN']}"),
+                (self.squid2, COLLISION_SCORE["LOSE"], SCORE_COLOR_MINUS, f"{COLLISION_SCORE['LOSE']}"),
             )
-            # CryingStar(center[0], center[1], self._help_texts)
-            if self.squid1.lv > self.squid2.lv:
-                self.squid1.collision_between_squids(COLLISION_SCORE["WIN"], self.frame_count, self._sounds)
+        elif self.squid1.lv < self.squid2.lv:
+            outcomes = (
+                (self.squid1, COLLISION_SCORE["LOSE"], SCORE_COLOR_MINUS, f"{COLLISION_SCORE['LOSE']}"),
+                (self.squid2, COLLISION_SCORE["WIN"], SCORE_COLOR_PLUS, f"+{COLLISION_SCORE['WIN']}"),
+            )
+        else:
+            outcomes = (
+                (self.squid1, COLLISION_SCORE["DRAW"], SCORE_COLOR_MINUS, f"{COLLISION_SCORE['DRAW']}"),
+                (self.squid2, COLLISION_SCORE["DRAW"], SCORE_COLOR_MINUS, f"{COLLISION_SCORE['DRAW']}"),
+            )
+
+        for squid, score, color, text in outcomes:
+            applied = squid.collision_between_squids(score, self._sounds)
+            if applied:
                 ScoreText(
-                    text=f"+{COLLISION_SCORE['WIN']}",
-                    color=SCORE_COLOR_PLUS,
-                    x=self.squid1.rect.centerx,
-                    y=self.squid1.rect.centery,
-                    groups=self._help_texts
-                )
-                self.squid2.collision_between_squids(COLLISION_SCORE["LOSE"], self.frame_count, self._sounds)
-                ScoreText(
-                    text=f"{COLLISION_SCORE['LOSE']}",
-                    color=SCORE_COLOR_MINUS,
-                    x=self.squid2.rect.centerx,
-                    y=self.squid2.rect.centery,
-                    groups=self._help_texts
-                )
-            elif self.squid1.lv < self.squid2.lv:
-                self.squid1.collision_between_squids(COLLISION_SCORE["LOSE"], self.frame_count, self._sounds)
-                ScoreText(
-                    text=f"{COLLISION_SCORE['LOSE']}",
-                    color=SCORE_COLOR_MINUS,
-                    x=self.squid1.rect.centerx,
-                    y=self.squid1.rect.centery,
-                    groups=self._help_texts
-                )
-                self.squid2.collision_between_squids(COLLISION_SCORE["WIN"], self.frame_count, self._sounds)
-                ScoreText(
-                    text=f"+{COLLISION_SCORE['WIN']}",
-                    color=SCORE_COLOR_PLUS,
-                    x=self.squid2.rect.centerx,
-                    y=self.squid2.rect.centery,
-                    groups=self._help_texts
-                )
-            else:
-                # draw
-                self.squid1.collision_between_squids(COLLISION_SCORE["DRAW"], self.frame_count, self._sounds)
-                ScoreText(
-                    text=f"{COLLISION_SCORE['DRAW']}",
-                    color=SCORE_COLOR_MINUS,
-                    x=self.squid1.rect.centerx,
-                    y=self.squid1.rect.centery,
-                    groups=self._help_texts
-                )
-                self.squid2.collision_between_squids(COLLISION_SCORE["DRAW"], self.frame_count, self._sounds)
-                ScoreText(
-                    text=f"{COLLISION_SCORE['DRAW']}",
-                    color=SCORE_COLOR_MINUS,
-                    x=self.squid2.rect.centerx,
-                    y=self.squid2.rect.centery,
+                    text=text,
+                    color=color,
+                    x=squid.rect.centerx,
+                    y=squid.rect.centery,
                     groups=self._help_texts
                 )
 
@@ -391,6 +357,8 @@ class SwimmingSquidBattle(PaiaGame):
             "score": self.squid1.score,
             "score_to_pass": self._score_to_pass,
             "status": self.get_game_status(),
+            "self_status": self.squid1.ai_status(),
+            "opponent_status": self.squid2.ai_status(),
             "env": self._game_params.__dict__
         }
 
@@ -412,6 +380,8 @@ class SwimmingSquidBattle(PaiaGame):
             "score": self.squid2.score,
             "score_to_pass": self._score_to_pass,
             "status": self.get_game_status(),
+            "self_status": self.squid2.ai_status(),
+            "opponent_status": self.squid1.ai_status(),
             "env": self._game_params.__dict__,
         }
 
