@@ -1,6 +1,16 @@
 
 # 更新日誌
 
+## [1.7.6]
+### 新增
+- `scene_info` 提供 `self_status`、`opponent_status`。`paralysis`、`invincible` 是剩餘幀數，0 表示沒有該狀態，兩者可以同時大於 0
+- Blockly 新增玩家與對手的麻痺、無敵剩餘時間
+- 範例 `ml/ml_play_template.py` 在麻痺時回傳 `NONE`
+
+### 更新
+- 麻痺改為無法行動，無敵改為不會受傷。持續時間分別是 `PARALYSIS_TIME`、`INVINCIBLE_TIME`，被撞到時同時開始
+
+
 ## [1.7.5]
 ### 新增
 - 關卡 12（115年度總統盃AI素養爭霸賽關卡）
